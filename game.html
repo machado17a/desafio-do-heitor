@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Desafio do Heitor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f1a;
+      --surface: #1a1a2e;
+      --card: #16213e;
+      --accent: #e94560;
+      --accent2: #0f3460;
+      --text: #eaeaea;
+      --muted: #888;
+      --tile-bg: #1a1a2e;
+      --tile-hover: #0f3460;
+      --tile-border: #e94560;
+      --empty: #0a0a14;
+      --win: #4ecca3;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: clamp(1.8rem, 5vw, 3rem);
+      font-weight: 800;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, var(--accent), #ff6b9d);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    header p {
+      color: var(--muted);
+      margin-top: 4px;
+      font-size: 0.9rem;
+    }
+
+    .game-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .difficulty-group {
+      display: flex;
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 2px;
+      border: 1px solid #ffffff15;
+    }
+
+    .diff-btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .diff-btn.active {
+      background: var(--accent);
+      color: white;
+    }
+
+    .diff-btn:hover:not(.active) {
+      background: #ffffff10;
+      color: var(--text);
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent2);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      transition: all 0.2s;
+      border: 1px solid #ffffff15;
+    }
+
+    .btn:hover { background: #1a4a80; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn.primary { background: var(--accent); }
+    .btn.primary:hover { background: #c73652; }
+
+    /* Stats bar */
+    .stats {
+      display: flex;
+      gap: 24px;
+      background: var(--surface);
+      padding: 12px 24px;
+      border-radius: 12px;
+      border: 1px solid #ffffff10;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .stat {
+      text-align: center;
+      min-width: 70px;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-value.highlight { color: var(--win); }
+
+    /* Board */
+    .board-wrapper {
+      position: relative;
+      width: 100%;
+    }
+
+    .board {
+      display: grid;
+      gap: 8px;
+      width: 100%;
+      aspect-ratio: 1;
+    }
+
+    .tile {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--tile-bg);
+      border: 2px solid #ffffff10;
+      border-radius: 12px;
+      font-size: clamp(1rem, 4vw, 2rem);
+      font-weight: 800;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s, border-color 0.15s, opacity 0.15s;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tile::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #ffffff08, transparent);
+      pointer-events: none;
+    }
+
+    .tile:hover:not(.empty) {
+      background: var(--tile-hover);
+      border-color: var(--tile-border);
+      transform: scale(0.97);
+    }
+
+    .tile.empty {
+      background: var(--empty);
+      border-color: #ffffff05;
+      cursor: default;
+    }
+
+    .tile.movable {
+      border-color: #e9456040;
+      background: #1e1e3e;
+    }
+
+    .tile.movable:hover {
+      border-color: var(--accent);
+    }
+
+    .tile.slide {
+      animation: slideIn 0.12s ease-out;
+    }
+
+    @keyframes slideIn {
+      from { transform: scale(0.92); opacity: 0.6; }
+      to   { transform: scale(1);    opacity: 1; }
+    }
+
+    /* Win overlay */
+    .win-overlay {
+      position: absolute;
+      inset: 0;
+      background: #0f0f1aee;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s;
+      z-index: 10;
+    }
+
+    .win-overlay.visible {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .win-title {
+      font-size: clamp(1.5rem, 6vw, 2.5rem);
+      font-weight: 800;
+      color: var(--win);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50%       { transform: scale(1.05); }
+    }
+
+    .win-stats {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.8;
+    }
+
+    .win-stats strong { color: var(--text); }
+
+    /* Record badge */
+    .record-badge {
+      background: linear-gradient(135deg, #f6c90e, #e67e22);
+      color: #1a1a00;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      display: none;
+    }
+
+    .record-badge.show { display: inline-block; }
+
+    /* Best scores */
+    .best-scores {
+      background: var(--surface);
+      border: 1px solid #ffffff10;
+      border-radius: 12px;
+      padding: 14px 20px;
+      width: 100%;
+    }
+
+    .best-scores h3 {
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+
+    .scores-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .score-item {
+      text-align: center;
+    }
+
+    .score-diff {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .score-val {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .score-val.none { color: var(--muted); font-weight: 400; }
+
+    /* Instructions */
+    .instructions {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .instructions kbd {
+      background: var(--surface);
+      border: 1px solid #ffffff20;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: inherit;
+      font-size: 0.75rem;
+      color: var(--text);
+    }
+
+    /* Responsive */
+    @media (max-width: 360px) {
+      .stats { padding: 10px 14px; gap: 14px; }
+      .stat-value { font-size: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Desafio do Heitor</h1>
+  <p>Ordene os números — mova as peças para completar o puzzle</p>
+</header>
+
+<div class="game-container">
+
+  <div class="controls">
+    <div class="difficulty-group">
+      <button class="diff-btn" data-size="3">3×3</button>
+      <button class="diff-btn active" data-size="4">4×4</button>
+      <button class="diff-btn" data-size="5">5×5</button>
+    </div>
+    <button class="btn primary" id="shuffleBtn">🔀 Embaralhar</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-label">Movimentos</div>
+      <div class="stat-value" id="moveCount">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Tempo</div>
+      <div class="stat-value" id="timer">0:00</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Recorde</div>
+      <div class="stat-value highlight" id="bestDisplay">—</div>
+    </div>
+  </div>
+
+  <div class="board-wrapper">
+    <div class="board" id="board"></div>
+    <div class="win-overlay" id="winOverlay">
+      <div class="win-title">🎉 Parabéns!</div>
+      <div class="win-stats" id="winStats"></div>
+      <span class="record-badge" id="recordBadge">⭐ Novo Recorde!</span>
+      <button class="btn primary" id="playAgainBtn">Jogar Novamente</button>
+    </div>
+  </div>
+
+  <div class="best-scores">
+    <h3>Melhores movimentos por dificuldade</h3>
+    <div class="scores-grid">
+      <div class="score-item">
+        <div class="score-diff">3×3</div>
+        <div class="score-val" id="best3">—</div>
+      </div>
+      <div class="score-item">
+        <div class="score-diff">4×4</div>
+        <div class="score-val" id="best4">—</div>
+      </div>
+      <div class="score-item">
+        <div class="score-diff">5×5</div>
+        <div class="score-val" id="best5">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="instructions">
+    Clique nas peças adjacentes ao espaço vazio para movê-las.<br>
+    Teclado: <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> · Toque funciona no celular.
+  </div>
+
+</div>
+
+<script>
+  // ─── State ───────────────────────────────────────────────────────────────────
+  let size = 4;
+  let tiles = [];          // flat array, 0 = empty
+  let emptyIdx = 0;
+  let moves = 0;
+  let startTime = null;
+  let timerInterval = null;
+  let gameWon = false;
+  let touchStartX = 0;
+  let touchStartY = 0;
+
+  // ─── DOM refs ─────────────────────────────────────────────────────────────────
+  const boardEl    = document.getElementById('board');
+  const moveEl     = document.getElementById('moveCount');
+  const timerEl    = document.getElementById('timer');
+  const bestEl     = document.getElementById('bestDisplay');
+  const winOverlay = document.getElementById('winOverlay');
+  const winStats   = document.getElementById('winStats');
+  const recordBadge = document.getElementById('recordBadge');
+  const shuffleBtn = document.getElementById('shuffleBtn');
+  const playAgainBtn = document.getElementById('playAgainBtn');
+
+  // ─── Helpers ─────────────────────────────────────────────────────────────────
+  function solved() {
+    for (let i = 0; i < tiles.length - 1; i++) {
+      if (tiles[i] !== i + 1) return false;
+    }
+    return tiles[tiles.length - 1] === 0;
+  }
+
+  function row(i) { return Math.floor(i / size); }
+  function col(i) { return i % size; }
+
+  function adjacent(i, j) {
+    return (row(i) === row(j) && Math.abs(col(i) - col(j)) === 1) ||
+           (col(i) === col(j) && Math.abs(row(i) - row(j)) === 1);
+  }
+
+  function movableTiles() {
+    return tiles.reduce((acc, _, i) => {
+      if (tiles[i] !== 0 && adjacent(i, emptyIdx)) acc.push(i);
+      return acc;
+    }, []);
+  }
+
+  // ─── Shuffle (always solvable via random valid moves) ────────────────────────
+  function shuffle() {
+    // Start from solved state
+    tiles = Array.from({ length: size * size - 1 }, (_, i) => i + 1);
+    tiles.push(0);
+    emptyIdx = size * size - 1;
+
+    // Apply many random moves to ensure solvability
+    const steps = size * size * 80;
+    let lastMoved = -1;
+    for (let s = 0; s < steps; s++) {
+      const candidates = movableTiles().filter(i => i !== lastMoved);
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      tiles[emptyIdx] = tiles[pick];
+      tiles[pick] = 0;
+      lastMoved = emptyIdx;
+      emptyIdx = pick;
+    }
+  }
+
+  // ─── Timer ───────────────────────────────────────────────────────────────────
+  function startTimer() {
+    clearInterval(timerInterval);
+    startTime = Date.now();
+    timerInterval = setInterval(updateTimer, 500);
+  }
+
+  function updateTimer() {
+    if (!startTime) return;
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    timerEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    updateTimer();
+  }
+
+  function elapsedSecs() {
+    return startTime ? Math.floor((Date.now() - startTime) / 1000) : 0;
+  }
+
+  // ─── Best scores (localStorage) ──────────────────────────────────────────────
+  function storageKey(s) { return `desafio_heitor_best_${s}`; }
+
+  function getBest(s) {
+    const v = localStorage.getItem(storageKey(s));
+    return v ? parseInt(v, 10) : null;
+  }
+
+  function setBest(s, v) {
+    localStorage.setItem(storageKey(s), v);
+  }
+
+  function refreshBestDisplay() {
+    const b = getBest(size);
+    bestEl.textContent = b !== null ? b : '—';
+    [3, 4, 5].forEach(s => {
+      const el = document.getElementById(`best${s}`);
+      const val = getBest(s);
+      el.textContent = val !== null ? val : '—';
+      el.className = 'score-val' + (val === null ? ' none' : '');
+    });
+  }
+
+  // ─── Render ──────────────────────────────────────────────────────────────────
+  function render(movedIdx = -1) {
+    boardEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+    boardEl.innerHTML = '';
+    const movable = new Set(movableTiles());
+
+    tiles.forEach((val, i) => {
+      const div = document.createElement('div');
+      div.className = 'tile' +
+        (val === 0 ? ' empty' : '') +
+        (val !== 0 && movable.has(i) ? ' movable' : '') +
+        (i === movedIdx ? ' slide' : '');
+      if (val !== 0) div.textContent = val;
+      div.addEventListener('click', () => handleMove(i));
+      boardEl.appendChild(div);
+    });
+  }
+
+  // ─── Move logic ──────────────────────────────────────────────────────────────
+  function handleMove(idx) {
+    if (gameWon) return;
+    if (tiles[idx] === 0) return;
+    if (!adjacent(idx, emptyIdx)) return;
+
+    // Swap
+    tiles[emptyIdx] = tiles[idx];
+    tiles[idx] = 0;
+    const movedIdx = emptyIdx;
+    emptyIdx = idx;
+    moves++;
+    moveEl.textContent = moves;
+
+    // Start timer on first move
+    if (moves === 1) startTimer();
+
+    render(movedIdx);
+
+    if (solved()) handleWin();
+  }
+
+  function handleWin() {
+    gameWon = true;
+    stopTimer();
+
+    const secs = elapsedSecs();
+    const mins = Math.floor(secs / 60);
+    const secsRem = secs % 60;
+    const timeStr = `${mins}:${String(secsRem).padStart(2, '0')}`;
+
+    const prev = getBest(size);
+    const isRecord = prev === null || moves < prev;
+    if (isRecord) setBest(size, moves);
+    refreshBestDisplay();
+
+    winStats.innerHTML =
+      `Dificuldade: <strong>${size}×${size}</strong><br>` +
+      `Movimentos: <strong>${moves}</strong><br>` +
+      `Tempo: <strong>${timeStr}</strong>`;
+
+    recordBadge.className = 'record-badge' + (isRecord ? ' show' : '');
+    winOverlay.className = 'win-overlay visible';
+  }
+
+  // ─── New game ─────────────────────────────────────────────────────────────────
+  function newGame() {
+    gameWon = false;
+    moves = 0;
+    moveEl.textContent = '0';
+    timerEl.textContent = '0:00';
+    startTime = null;
+    clearInterval(timerInterval);
+    timerInterval = null;
+    winOverlay.className = 'win-overlay';
+    shuffle();
+    render();
+    refreshBestDisplay();
+  }
+
+  // ─── Keyboard ─────────────────────────────────────────────────────────────────
+  document.addEventListener('keydown', e => {
+    const dirs = {
+      ArrowUp:    emptyIdx - size,   // move tile below empty UP (slide up into empty)
+      ArrowDown:  emptyIdx + size,
+      ArrowLeft:  emptyIdx - 1,
+      ArrowRight: emptyIdx + 1,
+    };
+    // Arrow key means: move the tile in that direction INTO the empty cell
+    // i.e. ArrowUp => tile below empty moves up (its index = emptyIdx + size)
+    const keyMap = {
+      ArrowUp:    emptyIdx + size,
+      ArrowDown:  emptyIdx - size,
+      ArrowLeft:  emptyIdx + 1,
+      ArrowRight: emptyIdx - 1,
+    };
+    if (keyMap[e.key] !== undefined) {
+      e.preventDefault();
+      const target = keyMap[e.key];
+      if (target >= 0 && target < tiles.length) handleMove(target);
+    }
+  });
+
+  // ─── Touch swipe ─────────────────────────────────────────────────────────────
+  boardEl.addEventListener('touchstart', e => {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  boardEl.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; // tap, not swipe
+    const keyMap = {
+      up:    emptyIdx + size,
+      down:  emptyIdx - size,
+      left:  emptyIdx + 1,
+      right: emptyIdx - 1,
+    };
+    let dir;
+    if (Math.abs(dx) > Math.abs(dy)) dir = dx > 0 ? 'right' : 'left';
+    else dir = dy > 0 ? 'down' : 'up';
+    const target = keyMap[dir];
+    if (target >= 0 && target < tiles.length) handleMove(target);
+  }, { passive: true });
+
+  // ─── Buttons ─────────────────────────────────────────────────────────────────
+  shuffleBtn.addEventListener('click', newGame);
+  playAgainBtn.addEventListener('click', newGame);
+
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      size = parseInt(btn.dataset.size, 10);
+      newGame();
+    });
+  });
+
+  // ─── Init ─────────────────────────────────────────────────────────────────────
+  newGame();
+</script>
+</body>
+</html>
